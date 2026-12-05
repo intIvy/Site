@@ -162,8 +162,9 @@
 
   <div class="controls">
     <div class="seg" role="group" aria-label="Period">
-      <button data-days="30" aria-pressed="true">Last 30 days</button>
+      <button data-days="30" aria-pressed="false">Last 30 days</button>
       <button data-days="90" aria-pressed="false">Last 90 days</button>
+      <button data-all aria-pressed="true">All time</button>
       <button data-custom aria-pressed="false">Custom</button>
     </div>
     <div class="custom" id="customBox">
@@ -189,6 +190,7 @@ const nf = n => (n==null?"—":Number(n).toLocaleString("en-US"));
 const pct = n => (n==null?"—":Number(n)+"%");
 const fmtDate = d => new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const SHAPE = s => s ? s.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()) : "—";
+const allTime = () => ({from:"2026-01-01T00:00:00.000Z", to:new Date().toISOString(), _label:"All time"});
 
 /* ---------- auth + fetch ---------- */
 async function callKPI(params){
@@ -210,7 +212,7 @@ $("#gateForm").addEventListener("submit", async (e)=>{
   $("#gateErr").textContent="";
   $("#gateBtn").textContent="Checking…";
   try{
-    await load({days:30});   // validates password + loads default
+    await load(allTime());   // validates password + loads default
     try{ sessionStorage.setItem("hb_kpi_pw", PW); }catch(_){}
     gate.classList.add("hide"); app.classList.remove("hidden");
   }catch(err){
@@ -219,13 +221,14 @@ $("#gateForm").addEventListener("submit", async (e)=>{
 });
 
 /* ---------- controls ---------- */
-let current={days:30};
+let current=allTime();
 document.querySelectorAll(".seg button").forEach(b=>{
   b.addEventListener("click", ()=>{
     document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed","false"));
     b.setAttribute("aria-pressed","true");
     if(b.hasAttribute("data-custom")){ $("#customBox").classList.add("show"); return; }
     $("#customBox").classList.remove("show");
+    if(b.hasAttribute("data-all")){ current=allTime(); load(current); return; }
     current={days:Number(b.dataset.days)};
     load(current);
   });
@@ -371,7 +374,7 @@ function render(d, params){
   <section>
     <div class="sec-head"><span class="n">02</span><h2>Returns</h2><span class="sub">what came back, and why</span></div>
     <div class="sup" style="margin:-6px 0 16px">Counts orders placed before <b>${rt.window_cutoff?fmtDate(rt.window_cutoff):"—"}</b>, whose ${rt.window_days||30}-day return window has closed. <b>${nf(rt.pending_orders)}</b> newer order${rt.pending_orders===1?"":"s"} in this period ${rt.pending_orders===1?"is":"are"} pending (${nf(rt.pending_followed)} followed Ella) and will be added once ${rt.pending_orders===1?"its":"their"} window closes.</div>
-    ${retEmpty?`<div class="empty-note">Every order in this period is still inside the return window, so there are no settled returns to report yet. Try Last 90 days.</div>`:`
+    ${retEmpty?`<div class="empty-note">Every order in this period is still inside the return window, so there are no settled returns to report yet. Try a wider period.</div>`:`
     <div class="grid g4">
       <div class="card hero span2">
         <div class="k">${followerBetter?"Lower return rate · followers vs everyone else":"Return rate · followers vs everyone else"}</div>
@@ -392,8 +395,17 @@ function render(d, params){
     <div class="grid g4" style="margin-top:16px">
       <div class="card span2">
         <div class="k">Size &amp; fit returns · the metric Ella owns</div>
-        ${barPair("Followed Ella",rt.followed_size_pct,"fill-b","Other orders",rt.other_size_pct,"fill-m",pct)}
-        <div class="sup" style="margin-top:14px">Wrong-size returns run about level — ${rt.followed_size_returned??"—"} of ${rt.followed_orders} followed-Ella (${rt.followed_size_pct==null?"—":rt.followed_size_pct}%) vs ${rt.other_size_returned??"—"} of ${rt.other_orders} other (${rt.other_size_pct==null?"—":rt.other_size_pct}%). Most of followers' returns are change-of-mind, which sizing can't influence.</div>
+        <div style="display:flex;gap:14px;margin-top:16px;flex-wrap:wrap">
+          <div style="flex:1;min-width:160px;border:1px solid var(--rule);border-radius:8px;padding:14px 16px;background:var(--off)">
+            <div class="num" style="font-family:var(--serif);font-size:30px;line-height:1">${rt.followed_size_returned??"—"} <span style="font-size:15px;color:var(--ink-mute)">of ${rt.followed_orders}</span></div>
+            <div class="sup" style="margin-top:8px">followed-Ella orders returned for size${rt.followed_size_pct==null?"":` · ${rt.followed_size_pct}%`}</div>
+          </div>
+          <div style="flex:1;min-width:160px;border:1px solid var(--rule);border-radius:8px;padding:14px 16px;background:var(--off)">
+            <div class="num" style="font-family:var(--serif);font-size:30px;line-height:1">${rt.other_size_returned??"—"} <span style="font-size:15px;color:var(--ink-mute)">of ${rt.other_orders}</span></div>
+            <div class="sup" style="margin-top:8px">other orders returned for size${rt.other_size_pct==null?"":` · ${rt.other_size_pct}%`}</div>
+          </div>
+        </div>
+        <div class="sup" style="margin-top:14px">${(rt.followed_orders||0)<8?`Only ${rt.followed_orders} followed-Ella order${rt.followed_orders===1?"":"s"} have settled so far — too few to read wrong-size returns as a rate; try All time for a fuller sample. `:""}Wrong size drove just ${rt.followed_size_returned??"—"} of followers' returns; the rest were change-of-mind, which sizing can't influence.</div>
       </div>
       <div class="card">
         <div class="k">Still pending</div>
@@ -455,7 +467,7 @@ function render(d, params){
 /* if a password was remembered this session, try to auto-enter */
 (async function(){
   if(PW){
-    try{ await load({days:30}); gate.classList.add("hide"); app.classList.remove("hidden"); }
+    try{ await load(allTime()); gate.classList.add("hide"); app.classList.remove("hidden"); }
     catch(e){ try{sessionStorage.removeItem("hb_kpi_pw");}catch(_){} PW=""; }
   }
 })();
