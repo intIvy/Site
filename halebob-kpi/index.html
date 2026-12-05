@@ -298,21 +298,16 @@ function render(d, params){
     return;
   }
 
-  // return-rate comparison: followed-Ella vs everyone else ("other" = non-Ella + Ella off-rec)
-  let ppHTML="—", relHTML="—", retValid=false;
-  if(rt.other_return_pct!=null && rt.followed_orders>0 && rt.followed_return_pct!=null){
-    retValid=true;
-    const diff=Math.round((rt.other_return_pct - rt.followed_return_pct)*10)/10;
-    const rel=rt.other_return_pct>0 ? Math.round(100*(rt.other_return_pct - rt.followed_return_pct)/rt.other_return_pct) : null;
-    ppHTML = diff+"<small> pp</small>";
-    relHTML = rel==null?"—":((rel>=0?"≈"+rel:"+"+Math.abs(rel))+"<small>%</small>");
-  }
+  const retEmpty=!((rt.followed_orders||0)+(rt.other_orders||0));
   const otherSize=(rt.other_reasons||[]).filter(r=>/wrong\s*size/i.test(r.reason)).reduce((s,r)=>s+r.n,0);
   const followedSize=(rt.followed_reasons||[]).filter(r=>/wrong\s*size/i.test(r.reason)).reduce((s,r)=>s+r.n,0);
   const otherVal=(rt.other_reasons||[]).reduce((s,r)=>s+Number(r.val||0),0);
   const followedVal=(rt.followed_reasons||[]).reduce((s,r)=>s+Number(r.val||0),0);
   const followedItems=(rt.followed_reasons||[]).reduce((s,r)=>s+r.n,0);
   const otherItems=(rt.other_reasons||[]).reduce((s,r)=>s+r.n,0);
+  const relRed=(rt.other_return_pct&&rt.followed_return_pct!=null)?Math.round(100*(rt.other_return_pct-rt.followed_return_pct)/rt.other_return_pct):null;
+  const ppDiff=(rt.other_return_pct!=null&&rt.followed_return_pct!=null)?(rt.other_return_pct-rt.followed_return_pct):null;
+  const followerBetter=ppDiff!=null&&ppDiff>0;
 
   // fit rows
   const fitRow=(label,bv,mv,unit)=>{
@@ -375,42 +370,50 @@ function render(d, params){
 
   <section>
     <div class="sec-head"><span class="n">02</span><h2>Returns</h2><span class="sub">what came back, and why</span></div>
+    <div class="sup" style="margin:-6px 0 16px">Counts orders placed before <b>${rt.window_cutoff?fmtDate(rt.window_cutoff):"—"}</b>, whose ${rt.window_days||30}-day return window has closed. <b>${nf(rt.pending_orders)}</b> newer order${rt.pending_orders===1?"":"s"} in this period ${rt.pending_orders===1?"is":"are"} pending (${nf(rt.pending_followed)} followed Ella) and will be added once ${rt.pending_orders===1?"its":"their"} window closes.</div>
+    ${retEmpty?`<div class="empty-note">Every order in this period is still inside the return window, so there are no settled returns to report yet. Try Last 90 days.</div>`:`
     <div class="grid g4">
-      <div class="card good">
-        <div class="k">Return rate · points lower</div>
-        <div class="v num">${retValid?ppHTML:"—"}</div>
-        <div class="sup">Absolute gap: other orders ${pct(rt.other_return_pct)} − followed-Ella ${rt.followed_orders>0?pct(rt.followed_return_pct):"—"}.</div>
-      </div>
-      <div class="card good">
-        <div class="k">Return rate · relative reduction</div>
-        <div class="v num">${retValid?relHTML:"—"}</div>
-        <div class="sup">Followers return about this much less often than everyone else. Self-selected cohorts, not an A/B test.</div>
+      <div class="card hero span2">
+        <div class="k">${followerBetter?"Lower return rate · followers vs everyone else":"Return rate · followers vs everyone else"}</div>
+        <div class="v num">${relRed==null?"—":(followerBetter?"≈"+relRed:(relRed===0?"0":"+"+Math.abs(relRed)))}<small>%</small></div>
+        <div class="sup"><b>${rt.followed_return_pct==null?"—":rt.followed_return_pct}%</b> (${rt.followed_returned} of ${rt.followed_orders}) for followed-Ella orders vs <b>${rt.other_return_pct==null?"—":rt.other_return_pct}%</b> (${rt.other_returned} of ${rt.other_orders}) for all other orders${ppDiff==null?"":(followerBetter?` — about ${relRed}% lower (${ppDiff.toFixed(1)}pp)`:` — ${Math.abs(ppDiff).toFixed(1)}pp higher`)}. Self-selected cohorts, not an A/B test; small sample, treat as directional.</div>
       </div>
       <div class="card">
-        <div class="k">Ella returns · followed Ella's size</div>
+        <div class="k">Followers · return rate</div>
         <div class="v num">${rt.followed_orders>0?(rt.followed_return_pct==null?"—":rt.followed_return_pct):"—"}<small>%</small></div>
-        <div class="sup">${rt.followed_returned} of ${rt.followed_orders} followed-size orders</div>
+        <div class="sup">${rt.followed_returned} of ${rt.followed_orders} settled followed-size orders</div>
       </div>
       <div class="card">
-        <div class="k">Other orders · returns</div>
+        <div class="k">Other orders · return rate</div>
         <div class="v num">${rt.other_return_pct==null?"—":rt.other_return_pct}<small>%</small></div>
-        <div class="sup">${rt.other_returned} of ${rt.other_orders} orders · non-Ella + Ella off-rec</div>
+        <div class="sup">${rt.other_returned} of ${rt.other_orders} settled orders · non-Ella + Ella off-rec</div>
+      </div>
+    </div>
+    <div class="grid g4" style="margin-top:16px">
+      <div class="card span2">
+        <div class="k">Size &amp; fit returns · the metric Ella owns</div>
+        ${barPair("Followed Ella",rt.followed_size_pct,"fill-b","Other orders",rt.other_size_pct,"fill-m",pct)}
+        <div class="sup" style="margin-top:14px">Wrong-size returns run about level — ${rt.followed_size_returned??"—"} of ${rt.followed_orders} followed-Ella (${rt.followed_size_pct==null?"—":rt.followed_size_pct}%) vs ${rt.other_size_returned??"—"} of ${rt.other_orders} other (${rt.other_size_pct==null?"—":rt.other_size_pct}%). Most of followers' returns are change-of-mind, which sizing can't influence.</div>
+      </div>
+      <div class="card">
+        <div class="k">Still pending</div>
+        <div class="v num">${nf(rt.pending_orders)}</div>
+        <div class="sup">${nf(rt.pending_followed)} followed Ella · added once their ${rt.window_days||30}-day window closes</div>
       </div>
     </div>
     <div class="grid g2" style="margin-top:16px">
       <div class="card">
-        <div class="k">Ella (followed size) returns · reasons</div>
+        <div class="k">Followers' returns · reasons</div>
         <div class="sup" style="margin-top:12px">${nf(followedVal)} NOK · ${rt.followed_returned} order${rt.followed_returned===1?"":"s"} (${followedItems} item${followedItems===1?"":"s"})</div>
         ${pieChart(rt.followed_reasons)}
-        ${followedSize===0?`<div class="note-good">✓ Zero size-related returns among shoppers who followed Ella.</div>`:""}
       </div>
       <div class="card">
         <div class="k">Other orders · reasons</div>
         <div class="sup" style="margin-top:12px">non-Ella + Ella off-rec · ${nf(otherVal)} NOK · ${rt.other_returned} order${rt.other_returned===1?"":"s"} (${otherItems} item${otherItems===1?"":"s"})</div>
         ${pieChart(rt.other_reasons)}
-        ${otherSize>0&&followedSize===0?`<div class="sup" style="margin-top:12px">All <b>${otherSize}</b> size-related return${otherSize===1?"":"s"} this period came from shoppers who didn't use Ella or didn't follow its size.</div>`:""}
       </div>
     </div>
+    `}
   </section>
 
   <section>
@@ -442,6 +445,7 @@ function render(d, params){
     <b>Definitions.</b> <b>Used Ask Ella</b> — order linked to a shopper who built an Ask Ella profile.
     <b>Bought a size Ella endorsed</b> — the order took the exact size Ella recommended, or (when flagged between two sizes) the adjacent size Ella named.
     <b>Other orders</b> — every order that did not follow Ella's size: non-Ella orders plus Ella orders that bought a different size.
+    <b>Returns</b> — only orders older than 30 days, so every order has had its full return window; newer orders are shown as pending. <b>Size &amp; fit returns</b> — orders with a wrong-size return.
     <b>Opened → completed</b> — sessions finishing the profile ÷ sessions opening the widget.
     <b>Top products</b> — ranked by distinct shoppers who received a recommendation on each.<br>
     <b>Source.</b> Anthrospecs pilot database, partner halebob.no · ${fmtDate(d.range.from)} – ${fmtDate(d.range.to)} · currency NOK.
