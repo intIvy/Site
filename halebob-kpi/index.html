@@ -392,27 +392,6 @@ function render(d, params){
         <div class="sup">${rt.other_returned} of ${rt.other_orders} settled orders · non-Ella + Ella off-rec</div>
       </div>
     </div>
-    <div class="grid g4" style="margin-top:16px">
-      <div class="card span2">
-        <div class="k">Size &amp; fit returns · the metric Ella owns</div>
-        <div style="display:flex;gap:14px;margin-top:16px;flex-wrap:wrap">
-          <div style="flex:1;min-width:160px;border:1px solid var(--rule);border-radius:8px;padding:14px 16px;background:var(--off)">
-            <div class="num" style="font-family:var(--serif);font-size:30px;line-height:1">${rt.followed_size_returned??"—"} <span style="font-size:15px;color:var(--ink-mute)">of ${rt.followed_orders}</span></div>
-            <div class="sup" style="margin-top:8px">followed-Ella orders returned for size${rt.followed_size_pct==null?"":` · ${rt.followed_size_pct}%`}</div>
-          </div>
-          <div style="flex:1;min-width:160px;border:1px solid var(--rule);border-radius:8px;padding:14px 16px;background:var(--off)">
-            <div class="num" style="font-family:var(--serif);font-size:30px;line-height:1">${rt.other_size_returned??"—"} <span style="font-size:15px;color:var(--ink-mute)">of ${rt.other_orders}</span></div>
-            <div class="sup" style="margin-top:8px">other orders returned for size${rt.other_size_pct==null?"":` · ${rt.other_size_pct}%`}</div>
-          </div>
-        </div>
-        <div class="sup" style="margin-top:14px">${(rt.followed_orders||0)<8?`Only ${rt.followed_orders} followed-Ella order${rt.followed_orders===1?"":"s"} have settled so far — too few to read wrong-size returns as a rate; try All time for a fuller sample. `:""}Wrong size drove just ${rt.followed_size_returned??"—"} of followers' returns; the rest were change-of-mind, which sizing can't influence.</div>
-      </div>
-      <div class="card">
-        <div class="k">Still pending</div>
-        <div class="v num">${nf(rt.pending_orders)}</div>
-        <div class="sup">${nf(rt.pending_followed)} followed Ella · added once their ${rt.window_days||30}-day window closes</div>
-      </div>
-    </div>
     <div class="grid g2" style="margin-top:16px">
       <div class="card">
         <div class="k">Followers' returns · reasons</div>
